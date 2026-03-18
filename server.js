@@ -47,21 +47,20 @@ mongoose.connect(process.env.MONGODB_URI, {
 // Routes
 app.use('/api', routes);
 
-// Health Check Endpoint
-app.get('/api/health', (req, res) => {
-  const dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+// Health Check Endpoint (Moved to root level)
+app.get('/health', (req, res) => {
+  const states = ['disconnected', 'connected', 'connecting', 'disconnecting'];
   res.json({
-    server: 'running',
-    database: dbStatus,
-    env: {
-      hasMongoUri: !!process.env.MONGODB_URI,
-      hasJwtSecret: !!process.env.JWT_SECRET
-    }
+    status: 'online',
+    database: states[mongoose.connection.readyState] || 'unknown',
+    mongoose_version: mongoose.version,
+    timestamp: new Date().toISOString(),
+    env_keys: Object.keys(process.env).filter(k => k.includes('MONGO') || k.includes('PORT'))
   });
 });
 
 app.get('/', (req, res) => {
-  res.send('RaiRoyalsCode Management API is running...');
+  res.send('✅ RaiRoyalsCode Management API is live and listening...');
 });
 
 // Start Server
