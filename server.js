@@ -47,6 +47,19 @@ mongoose.connect(process.env.MONGODB_URI, {
 // Routes
 app.use('/api', routes);
 
+// Health Check Endpoint
+app.get('/api/health', (req, res) => {
+  const dbStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+  res.json({
+    server: 'running',
+    database: dbStatus,
+    env: {
+      hasMongoUri: !!process.env.MONGODB_URI,
+      hasJwtSecret: !!process.env.JWT_SECRET
+    }
+  });
+});
+
 app.get('/', (req, res) => {
   res.send('RaiRoyalsCode Management API is running...');
 });
