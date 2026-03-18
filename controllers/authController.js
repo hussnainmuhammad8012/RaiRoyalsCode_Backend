@@ -34,4 +34,30 @@ const login = async (req, res) => {
   }
 };
 
-module.exports = { login };
+const setupFirstAdmin = async (req, res) => {
+  try {
+    const adminExists = await Admin.findOne({ username: 'admin' });
+    if (adminExists) {
+      return res.status(400).json({ message: 'Admin account already exists.' });
+    }
+
+    const admin = new Admin({
+      username: 'admin',
+      password: 'adminpassword123',
+      role: 'superadmin'
+    });
+
+    await admin.save();
+    res.json({ 
+      message: '✅ Success! Admin account created.',
+      credentials: {
+        username: 'admin',
+        password: 'adminpassword123'
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Setup error', error: err.message });
+  }
+};
+
+module.exports = { login, setupFirstAdmin };

@@ -24,6 +24,7 @@ router.post('/verify-license', clientController.verifyLicense);
 router.post('/submit-feedback', upload.array('attachments'), feedbackController.submitFeedback);
 
 // Admin Routes (Management Dashboard) - Protected by JWT
+router.get('/admin/setup-first-account', authController.setupFirstAdmin);
 router.post('/admin/login', authController.login);
 router.get('/admin/stats', auth, clientController.getDashboardStats);
 router.get('/clients', auth, clientController.getClients);
