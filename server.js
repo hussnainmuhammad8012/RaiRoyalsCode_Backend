@@ -20,10 +20,10 @@ const allowedOrigins = [
 ];
 
 app.use(cors({
-  origin: function(origin, callback) {
+  origin: function (origin, callback) {
     // Allow requests with no origin (mobile apps, curl, etc.)
     if (!origin) return callback(null, true);
-    
+
     if (allowedOrigins.indexOf(origin) === -1) {
       return callback(null, true); // Allow all for now, restrict later
     }
@@ -46,6 +46,8 @@ mongoose.connect(process.env.MONGODB_URI, {
 
 // Routes
 app.use('/api', routes);
+
+// updated server 
 
 // Health Check Endpoint (Moved to root level)
 app.get('/health', (req, res) => {
