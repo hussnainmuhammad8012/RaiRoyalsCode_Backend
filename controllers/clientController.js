@@ -116,32 +116,35 @@ const verifyLicense = async (req, res) => {
     let updateInfo = { available: false };
     
     if (availableUpdate) {
-      const normalize = (v) => v.toString().trim().toLowerCase().replace(/^v/, '');
+      const normalize = (v) => v ? v.toString().trim().toLowerCase().replace(/^v/, '') : '';
       const normalizedUpdateVersion = normalize(availableUpdate.version);
-      const normalizedClientVersion = normalize(client.currentVersion || '');
+      const normalizedClientVersion = normalize(client?.currentVersion || currentVersion || '');
 
-      console.log(`[DEBUG UPDATE] Client ID: ${client._id} | Client Version: '${normalizedClientVersion}' | Latest Update Version: '${normalizedUpdateVersion}'`);
+      console.log(`[DEBUG UPDATE] Client ID: ${client?._id || 'GUEST'} | Client Version: '${normalizedClientVersion}' | Latest Update Version: '${normalizedUpdateVersion}'`);
 
       if (normalizedUpdateVersion !== normalizedClientVersion) {
-        console.log(`[DEBUG UPDATE] Update REQUIRED for client ${client.username}`);
-      // Provide update details + a new staged key for the next version
-      // We only generate a next key if one isn't already staged for this version
-      if (!client.nextLicenseKey) {
-        const crypto = require('crypto');
-        client.nextLicenseKey = `RRC-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
-        await client.save();
-      }
+        if (client) {
+          console.log(`[DEBUG UPDATE] Update REQUIRED for client ${client.username}`);
+          // Provide update details + a new staged key for the next version
+          if (!client.nextLicenseKey) {
+            const crypto = require('crypto');
+            client.nextLicenseKey = `RRC-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+            await client.save();
+          }
+        } else {
+          console.log(`[DEBUG UPDATE] Update REQUIRED for GUEST DEVICE`);
+        }
 
-      updateInfo = {
-        available: true,
-        version: availableUpdate.version,
-        url: availableUpdate.fileUrl,
-        isCritical: availableUpdate.isCritical,
-        releaseNotes: availableUpdate.releaseNotes,
-        nextLicenseKey: client.nextLicenseKey
-      };
+        updateInfo = {
+          available: true,
+          version: availableUpdate.version,
+          url: availableUpdate.fileUrl,
+          isCritical: availableUpdate.isCritical,
+          releaseNotes: availableUpdate.releaseNotes,
+          nextLicenseKey: client?.nextLicenseKey
+        };
+      }
     }
-  }
 
     // 5. Trial Management Logic
     let isTrialExpired = false;
