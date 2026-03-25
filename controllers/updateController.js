@@ -4,8 +4,10 @@ const createUpdate = async (req, res) => {
   try {
     const { version, platform, releaseNotes, isCritical, targetClients } = req.body;
     
-    // If a file was uploaded, use its path
-    const fileUrl = req.file ? `/uploads/software/${req.file.filename}` : req.body.fileUrl;
+    // If a file was uploaded, generate a full absolute URL
+    const protocol = req.headers['x-forwarded-proto'] || 'http';
+    const host = req.get('host');
+    const fileUrl = req.file ? `${protocol}://${host}/uploads/software/${req.file.filename}` : req.body.fileUrl;
 
     if (!fileUrl) {
       return res.status(400).json({ message: 'Software file or URL is required' });

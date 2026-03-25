@@ -18,6 +18,11 @@ const ClientSchema = new mongoose.Schema({
   nextLicenseKey: { type: String },
   previousLicenseKey: { type: String },
   lastSeen: { type: Date, default: Date.now },
+  updateHistory: [{
+    version: { type: String },
+    licenseKeyUsed: { type: String },
+    activatedAt: { type: Date, default: Date.now }
+  }]
 }, { timestamps: true });
 
 module.exports = mongoose.model('Client', ClientSchema);

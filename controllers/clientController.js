@@ -60,6 +60,13 @@ const verifyLicense = async (req, res) => {
         client.licenseKey = client.nextLicenseKey;
         client.nextLicenseKey = undefined;
         isKeyRotated = true;
+
+        // Log to update history
+        client.updateHistory.push({
+          version: currentVersion || 'Unknown',
+          licenseKeyUsed: client.licenseKey,
+          activatedAt: new Date()
+        });
       }
     }
 
