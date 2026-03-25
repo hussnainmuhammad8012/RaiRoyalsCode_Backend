@@ -41,7 +41,8 @@ const updateClientStatus = async (req, res) => {
 
 const verifyLicense = async (req, res) => {
   try {
-    const { licenseKey, deviceId, currentVersion } = req.body;
+    const { licenseKey, deviceId, currentVersion, platform } = req.body;
+    console.log(`[VERIFY REQUEST] Platform: ${platform} | Version: ${currentVersion} | Key: ${licenseKey}`);
     
     if (!licenseKey || !deviceId) {
       return res.status(400).json({ valid: false, message: 'License key and Device ID are required' });
