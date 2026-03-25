@@ -107,7 +107,11 @@ const verifyLicense = async (req, res) => {
 
     let updateInfo = { available: false };
     
-    if (availableUpdate && availableUpdate.version !== client.currentVersion) {
+    if (availableUpdate) {
+      const normalizedUpdateVersion = availableUpdate.version.toString().trim();
+      const normalizedClientVersion = (client.currentVersion || '').toString().trim();
+
+      if (normalizedUpdateVersion !== normalizedClientVersion) {
       // Provide update details + a new staged key for the next version
       // We only generate a next key if one isn't already staged for this version
       if (!client.nextLicenseKey) {
@@ -125,6 +129,7 @@ const verifyLicense = async (req, res) => {
         nextLicenseKey: client.nextLicenseKey
       };
     }
+  }
 
     // 5. Trial Management Logic
     let isTrialExpired = false;
