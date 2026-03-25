@@ -71,40 +71,47 @@ const verifyLicense = async (req, res) => {
       }
     }
 
-    if (!client) {
+    if (!client && licenseKey !== 'COMPANION-GUEST') {
       return res.status(404).json({ valid: false, message: 'Invalid license key' });
     }
 
-    // 2. Device Binding Logic
-    if (!client.deviceId) {
-      client.deviceId = deviceId;
-    } else if (client.deviceId !== deviceId) {
-      return res.status(403).json({ 
-        valid: false, 
-        message: 'This license is already active on another device.' 
-      });
-    }
+    // 2. Device Binding & Status (Only for real clients)
+    if (client) {
+      if (!client.deviceId) {
+        client.deviceId = deviceId;
+      } else if (client.deviceId !== deviceId) {
+        return res.status(403).json({ 
+          valid: false, 
+          message: 'This license is already active on another device.' 
+        });
+      }
 
-    // 3. Status & Block Check
-    if (client.isRemoteBlocked) {
-      return res.json({ valid: true, isBlocked: true, message: 'Your access has been blocked by the developer.' });
-    }
+      // 3. Status & Block Check
+      if (client.isRemoteBlocked) {
+        return res.json({ valid: true, isBlocked: true, message: 'Your access has been blocked by the developer.' });
+      }
 
-    // Update version and last seen
-    if (currentVersion) client.currentVersion = currentVersion;
-    client.lastSeen = Date.now();
-    await client.save();
+      // Update version and last seen
+      if (currentVersion) client.currentVersion = currentVersion;
+      client.lastSeen = Date.now();
+      await client.save();
+    }
 
     // 4. Check for Available Updates
     // Logic: Look for latest update for this platform that targets this client (or everyone)
-    const availableUpdate = await Update.findOne({
-      platform: req.body.platform || 'windows',
+    const updateQuery = {
+      platform: platform || 'windows',
       $or: [
-        { targetClients: client._id },
-        { targetClients: [] }, // Check for empty array
-        { targetClients: { $size: 0 } } // Standard way to check for empty array
+        { targetClients: [] },
+        { targetClients: { $size: 0 } }
       ]
-    }).sort({ createdAt: -1 });
+    };
+
+    if (client) {
+      updateQuery.$or.push({ targetClients: client._id });
+    }
+
+    const availableUpdate = await Update.findOne(updateQuery).sort({ createdAt: -1 });
 
     let updateInfo = { available: false };
     
