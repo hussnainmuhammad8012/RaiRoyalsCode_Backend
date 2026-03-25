@@ -93,7 +93,8 @@ const verifyLicense = async (req, res) => {
       platform: req.body.platform || 'windows',
       $or: [
         { targetClients: client._id },
-        { targetClients: { $size: 1, $lt: 1 } } // Empty array means all clients
+        { targetClients: [] }, // Check for empty array
+        { targetClients: { $size: 0 } } // Standard way to check for empty array
       ]
     }).sort({ createdAt: -1 });
 
