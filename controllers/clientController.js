@@ -1,4 +1,5 @@
 const Client = require('../models/Client');
+const Update = require('../models/Update');
 const Feedback = require('../models/Feedback');
 
 const getClients = async (req, res) => {
@@ -40,37 +41,84 @@ const updateClientStatus = async (req, res) => {
 
 const verifyLicense = async (req, res) => {
   try {
-    const { licenseKey, deviceId } = req.body;
+    const { licenseKey, deviceId, currentVersion } = req.body;
     
     if (!licenseKey || !deviceId) {
       return res.status(400).json({ valid: false, message: 'License key and Device ID are required' });
     }
 
-    const client = await Client.findOne({ licenseKey });
+    // 1. Find Client (either by current key or the staged 'next' key from an update)
+    let client = await Client.findOne({ licenseKey });
+    let isKeyRotated = false;
+
+    if (!client) {
+      // Check if it's the nextLicenseKey (Update Activation)
+      client = await Client.findOne({ nextLicenseKey: licenseKey });
+      if (client) {
+        console.log(`[KEY ROTATION] Client ${client.username} successfully activated new key: ${licenseKey}`);
+        client.previousLicenseKey = client.licenseKey;
+        client.licenseKey = client.nextLicenseKey;
+        client.nextLicenseKey = undefined;
+        isKeyRotated = true;
+      }
+    }
 
     if (!client) {
       return res.status(404).json({ valid: false, message: 'Invalid license key' });
     }
 
-    // 1. Device Binding Logic (Single-use enforcement)
+    // 2. Device Binding Logic
     if (!client.deviceId) {
-      // First time use: Link license to this device
       client.deviceId = deviceId;
-      console.log(`[LICENSE] Binding key ${licenseKey} to device ${deviceId}`);
     } else if (client.deviceId !== deviceId) {
-      // Attempted use on a different machine
       return res.status(403).json({ 
         valid: false, 
-        message: 'This license is already active on another device. Please contact support to transfer.' 
+        message: 'This license is already active on another device.' 
       });
     }
 
-    // 2. Status & Block Check
+    // 3. Status & Block Check
     if (client.isRemoteBlocked) {
       return res.json({ valid: true, isBlocked: true, message: 'Your access has been blocked by the developer.' });
     }
 
-    // 3. Trial Management Logic
+    // Update version and last seen
+    if (currentVersion) client.currentVersion = currentVersion;
+    client.lastSeen = Date.now();
+    await client.save();
+
+    // 4. Check for Available Updates
+    // Logic: Look for latest update for this platform that targets this client (or everyone)
+    const availableUpdate = await Update.findOne({
+      platform: req.body.platform || 'windows',
+      $or: [
+        { targetClients: client._id },
+        { targetClients: { $size: 1, $lt: 1 } } // Empty array means all clients
+      ]
+    }).sort({ createdAt: -1 });
+
+    let updateInfo = { available: false };
+    
+    if (availableUpdate && availableUpdate.version !== client.currentVersion) {
+      // Provide update details + a new staged key for the next version
+      // We only generate a next key if one isn't already staged for this version
+      if (!client.nextLicenseKey) {
+        const crypto = require('crypto');
+        client.nextLicenseKey = `RRC-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+        await client.save();
+      }
+
+      updateInfo = {
+        available: true,
+        version: availableUpdate.version,
+        url: availableUpdate.fileUrl,
+        isCritical: availableUpdate.isCritical,
+        releaseNotes: availableUpdate.releaseNotes,
+        nextLicenseKey: client.nextLicenseKey
+      };
+    }
+
+    // 5. Trial Management Logic
     let isTrialExpired = false;
     let daysRemaining = null;
 
@@ -83,10 +131,6 @@ const verifyLicense = async (req, res) => {
       }
     }
 
-    // Update last seen
-    client.lastSeen = Date.now();
-    await client.save();
-
     res.json({
       valid: true,
       status: client.status,
@@ -94,7 +138,9 @@ const verifyLicense = async (req, res) => {
       isTrialExpired,
       trialExpiryDate: client.trialExpiryDate,
       daysRemaining: daysRemaining,
-      storeName: client.storeName
+      storeName: client.storeName,
+      updateInfo: updateInfo,
+      isKeyRotated: isKeyRotated
     });
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });

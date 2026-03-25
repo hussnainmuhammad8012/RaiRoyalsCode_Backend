@@ -5,6 +5,8 @@ const path = require('path');
 const authController = require('../controllers/authController');
 const clientController = require('../controllers/clientController');
 const feedbackController = require('../controllers/feedbackController');
+const updateController = require('../controllers/updateController');
+const fs = require('fs');
 
 // Multer Storage for Feedback Attachments
 const storage = multer.diskStorage({
@@ -16,6 +18,20 @@ const storage = multer.diskStorage({
   }
 });
 const upload = multer({ storage });
+
+// Multer Storage for Software updates (MSIX, APK)
+const softwareStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const dir = 'uploads/software/';
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (req, file, cb) => {
+    // Keep original name but prefix with version to avoid collisions
+    cb(null, `${Date.now()}_${file.originalname}`);
+  }
+});
+const uploadSoftware = multer({ storage: softwareStorage });
 
 const auth = require('../middleware/authMiddleware');
 
@@ -32,5 +48,10 @@ router.post('/clients', auth, clientController.createClient);
 router.put('/clients/:id', auth, clientController.updateClientStatus);
 router.get('/feedback', auth, feedbackController.getAllFeedback);
 router.put('/feedback/:id', auth, feedbackController.updateFeedbackStatus);
+
+// Update Management
+router.get('/admin/updates', auth, updateController.getUpdates);
+router.post('/admin/updates', auth, uploadSoftware.single('softwareFile'), updateController.createUpdate);
+router.delete('/admin/updates/:id', auth, updateController.deleteUpdate);
 
 module.exports = router;

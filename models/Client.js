@@ -14,6 +14,9 @@ const ClientSchema = new mongoose.Schema({
   isRemoteBlocked: { type: Boolean, default: false },
   storeName: { type: String, required: true },
   deviceId: { type: String }, // Hardware ID binding
+  currentVersion: { type: String, default: '1.0.0' },
+  nextLicenseKey: { type: String },
+  previousLicenseKey: { type: String },
   lastSeen: { type: Date, default: Date.now },
 }, { timestamps: true });
 
