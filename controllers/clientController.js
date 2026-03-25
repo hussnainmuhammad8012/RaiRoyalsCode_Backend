@@ -108,8 +108,9 @@ const verifyLicense = async (req, res) => {
     let updateInfo = { available: false };
     
     if (availableUpdate) {
-      const normalizedUpdateVersion = availableUpdate.version.toString().trim();
-      const normalizedClientVersion = (client.currentVersion || '').toString().trim();
+      const normalize = (v) => v.toString().trim().toLowerCase().replace(/^v/, '');
+      const normalizedUpdateVersion = normalize(availableUpdate.version);
+      const normalizedClientVersion = normalize(client.currentVersion || '');
 
       if (normalizedUpdateVersion !== normalizedClientVersion) {
       // Provide update details + a new staged key for the next version
