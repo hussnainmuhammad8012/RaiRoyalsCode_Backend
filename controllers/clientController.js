@@ -41,7 +41,7 @@ const updateClientStatus = async (req, res) => {
 
 const verifyLicense = async (req, res) => {
   try {
-    const { licenseKey, deviceId, currentVersion, platform } = req.body;
+    const { licenseKey, deviceId, currentVersion, platform, checkUpdate } = req.body;
     console.log(`[VERIFY REQUEST] Platform: ${platform} | Version: ${currentVersion} | Key: ${licenseKey}`);
     
     if (!licenseKey || !deviceId) {
@@ -97,52 +97,54 @@ const verifyLicense = async (req, res) => {
       await client.save();
     }
 
-    // 4. Check for Available Updates
-    // Logic: Look for latest update for this platform that targets this client (or everyone)
-    const updateQuery = {
-      platform: platform || 'windows',
-      $or: [
-        { targetClients: [] },
-        { targetClients: { $size: 0 } }
-      ]
-    };
-
-    if (client) {
-      updateQuery.$or.push({ targetClients: client._id });
-    }
-
-    const availableUpdate = await Update.findOne(updateQuery).sort({ createdAt: -1 });
-
+    // 4. Check for Available Updates (ONLY IF REQUESTED)
     let updateInfo = { available: false };
     
-    if (availableUpdate) {
-      const normalize = (v) => v ? v.toString().trim().toLowerCase().replace(/^v/, '') : '';
-      const normalizedUpdateVersion = normalize(availableUpdate.version);
-      const normalizedClientVersion = normalize(client?.currentVersion || currentVersion || '');
-
-      console.log(`[DEBUG UPDATE] Client ID: ${client?._id || 'GUEST'} | Client Version: '${normalizedClientVersion}' | Latest Update Version: '${normalizedUpdateVersion}'`);
-
-      if (normalizedUpdateVersion !== normalizedClientVersion) {
-        if (client) {
-          console.log(`[DEBUG UPDATE] Update REQUIRED for client ${client.username}`);
-          // Provide update details + a new staged key for the next version
-          if (!client.nextLicenseKey) {
-            const crypto = require('crypto');
-            client.nextLicenseKey = `RRC-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
-            await client.save();
+    if (checkUpdate) {
+      // Logic: Look for latest update for this platform that targets this client (or everyone)
+      const updateQuery = {
+        platform: platform || 'windows',
+        $or: [
+          { targetClients: [] },
+          { targetClients: { $size: 0 } }
+        ]
+      };
+  
+      if (client) {
+        updateQuery.$or.push({ targetClients: client._id });
+      }
+  
+      const availableUpdate = await Update.findOne(updateQuery).sort({ createdAt: -1 });
+  
+      if (availableUpdate) {
+        const normalize = (v) => v ? v.toString().trim().toLowerCase().replace(/^v/, '') : '';
+        const normalizedUpdateVersion = normalize(availableUpdate.version);
+        const normalizedClientVersion = normalize(client?.currentVersion || currentVersion || '');
+  
+        console.log(`[DEBUG UPDATE] Client ID: ${client?._id || 'GUEST'} | Client Version: '${normalizedClientVersion}' | Latest Update Version: '${normalizedUpdateVersion}'`);
+  
+        if (normalizedUpdateVersion !== normalizedClientVersion) {
+          if (client) {
+            console.log(`[DEBUG UPDATE] Update REQUIRED for client ${client.username}`);
+            // Provide update details + a new staged key for the next version
+            if (!client.nextLicenseKey) {
+              const crypto = require('crypto');
+              client.nextLicenseKey = `RRC-${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+              await client.save();
+            }
+          } else {
+            console.log(`[DEBUG UPDATE] Update REQUIRED for GUEST DEVICE`);
           }
-        } else {
-          console.log(`[DEBUG UPDATE] Update REQUIRED for GUEST DEVICE`);
+  
+          updateInfo = {
+            available: true,
+            version: availableUpdate.version,
+            url: availableUpdate.fileUrl,
+            isCritical: availableUpdate.isCritical,
+            releaseNotes: availableUpdate.releaseNotes,
+            nextLicenseKey: client?.nextLicenseKey
+          };
         }
-
-        updateInfo = {
-          available: true,
-          version: availableUpdate.version,
-          url: availableUpdate.fileUrl,
-          isCritical: availableUpdate.isCritical,
-          releaseNotes: availableUpdate.releaseNotes,
-          nextLicenseKey: client?.nextLicenseKey
-        };
       }
     }
 
