@@ -112,7 +112,10 @@ const verifyLicense = async (req, res) => {
       const normalizedUpdateVersion = normalize(availableUpdate.version);
       const normalizedClientVersion = normalize(client.currentVersion || '');
 
+      console.log(`[DEBUG UPDATE] Client ID: ${client._id} | Client Version: '${normalizedClientVersion}' | Latest Update Version: '${normalizedUpdateVersion}'`);
+
       if (normalizedUpdateVersion !== normalizedClientVersion) {
+        console.log(`[DEBUG UPDATE] Update REQUIRED for client ${client.username}`);
       // Provide update details + a new staged key for the next version
       // We only generate a next key if one isn't already staged for this version
       if (!client.nextLicenseKey) {
